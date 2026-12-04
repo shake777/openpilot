@@ -32,6 +32,7 @@ from openpilot.system.hardware import PC, TICI
 from openpilot.selfdrive.navd.helpers import Coordinate
 from openpilot.selfdrive.navigation.source import RouteSource, coordinates as route_coordinates
 from openpilot.common.constants import CV
+from openpilot.common.egpu_diagnostics import append_report
 
 from openpilot.selfdrive.carrot.carrot_serv import CarrotServ
 from openpilot.selfdrive.carrot.curve_speed import VisionCurveSpeed, curve_speed
@@ -486,7 +487,7 @@ class CarrotMan:
 
 
   def _select_navigation_route(self, carrot_navi):
-    selected = self.route_source.select(self.carrot_serv._external_navigation_connected(), carrot_navi)
+    selected = self.route_source.select(self.carrot_serv._external_route_connected(), carrot_navi)
     if selected is not None:
       self.navi_points = [(c['longitude'], c['latitude']) for c in selected]
       self.navi_points_start_index = 0
@@ -787,7 +788,6 @@ class CarrotMan:
     try:
       subprocess.run("rm -f /data/media/tmux.log; tmux capture-pane -pq -S-1000 > /data/media/tmux.log", shell=True, capture_output=True, text=False, check=True)
       subprocess.run("/data/openpilot/openpilot/selfdrive/apilot.py", shell=True, capture_output=True, text=False)
-      from openpilot.common.egpu_diagnostics import append_report
       append_report('/data/media/tmux.log')
       return True
     except Exception as e:

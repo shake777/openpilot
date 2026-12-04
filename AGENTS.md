@@ -1,5 +1,207 @@
 # Repository memory
 
+- 2026-12-02: I5PE1233/1237 miss yellow-dashed -> white-dashed ATC admission;
+ 1237 also waits for next-lane torque. Recheck right executing ATC after0.2s
+ fresh permitted dashed/geometry/front-list/BSD input, respecting torque mode,
+ driver cancellation and delay. Repeat only after observed crossing/finish;
+ keep left/manual confirmation and preparation add-on cancellation separate.
+ Announce actual ATC lane starts, not fork phase changes; finish the sentence
+ before navigation countdown, while vehicle alerts retain interruption.
+ Fifteen baseline counterexamples fail; related1291 +50playback +25Wiki pass,
+ 26 native-safety cases deferred to Linux. Nine SHA-matched read-only rlogs:
+ same-input first admission1233/6+45.991,1237/6+58.399 without driver torque;
+ 1236/4+26.645 unchanged. Subsequent model/motion stay historical, not closed
+ loop or physical validation. No vehicle writes. Private at/work/atc-1233-1237.
+
+- 2026-12-01: Review PR592 before applying its CJK navigation font and lane HUD.
+  TMAP laneTurnInfo uses direction bits 1/2/4/8/16/32, not TBT maneuver codes;
+  laneAvailableInfo carries direction bits and laneEtcInfo bit0x80 recommends
+  a lane. Preserve combined arrows and avoid guessing currentLane index base.
+  Reject invalid/stale publisher receipts, invalid counts and excess arrays;
+  retain unchanged items under fresh heartbeats and honor clear/disconnect.
+  Reserve left/header/TPMS regions and fix U-turn triangle winding. Related
+  UI tests155 pass/5 Linux scheduler skips locally, including real cereal
+  bridge input. Windows Raylib previews confirm source-font CJK glyphs and
+  lane layout at1200..2160 widths; native Linux CI follows publication.
+  No settings changes, vehicle writes or on-device rendering validation.
+
+- 2026-11-29: Restore Mapbox TBT/geometry with Waze speed-only input. Separate
+  external speed connection from Carrot route ownership across CarrotServ,
+  route selection and navd via appended CarrotMan.externalRouteActive. Carrot
+  7713/7714 retain priority even without guidance/geometry; ignore Waze while
+  connected and require new Waze input after disconnect. Clear unavailable
+  Mapbox turns and old next-TBT; preserve stock-navigation exclusion. Four
+  targeted cases fail on34932eb, corrected navigation suite121 passes locally
+  with real cereal and isolated Params/IPC. KO/EN guides and ATC Wiki updated;
+  Wiki25 tests pass. Native Linux CI follows push. No vehicle writes or road
+  validation. Private scratch work/check_waze_baseline.txt and navigation runner.
+
+- 2026-11-29: Issue552: backport ARS510 nominal object velocity/0xB4 ego
+  calibration, six-bit ACC target IDs, CRC-derived lateral wrap and reserved-bit
+  summary rejection from ds-sebastian/ars510-radar. Keep Carrot's fused control
+  profile,60-cycle age gate and receiver/fault/display contracts; upstream ACC
+  one-point profile needs separate Carrot integration evidence. Nine protocol
+  cases expose six baseline failures; related receiver/Toyota suite134 passes.
+  Four uploaded RAV4 segments produce4009 reports with unchanged report timing
+  and errors; moving B4/vEgo medians0.9870..0.9878 support the correction.
+  Published point observations3480->3483, so do not claim identical selection
+  or solved stationary pickup. Native CI and automatic NAS replay deployment
+  follow publication. No live vehicle writes or closed-loop validation.
+
+- 2026-11-29: Issue586: distinguish fixed km/h settings from cruise presets,
+  button increments and thresholds already interpreted in the selected speed
+  unit. Web display/edit follows IsMetric; never migrate profiles, raw history
+  or existing stored values. Convert fixed units at the editor boundary only,
+  preserve no-op entry and special -1, round to existing integer precision.
+  Distance uses ft/mi. Long physical/HID/swipe speed steps snap to10mph in
+  imperial mode, retaining10km/h in metric mode. KO/EN guides and settings Wiki
+  explain the distinction. Local250web/180cruise/58schema/25Wiki checks pass;
+  native CI follows publication. No vehicle writes or driving validation.
+
+- 2026-11-29: Latest1231 native short outputs115/335/129ms end healthy with
+  source continuation false; sampled video confirms boundary reassignment during
+  lane moves. Bound existing manual near-pair retreat by250ms, preserve timer
+  across threshold jitter, confirm paired translation before normal completion.
+  Keep native2s first-submission minimum; rearm from confirmed crossing, retaining
+  dark/fresh intent and steering isolation. External completion avoids following
+  next approach.518segments/66routes/580105inputs: native461->459, delayed460->458,
+  external462->460, no added requests. One removed is merged continuous same-side;
+  one195ms old right disappears before earlier left, video unavailable. Latest14
+  starts retained, four short holds reach~2s. TBT return15->20deg:82starts unchanged,
+  70ends mean131ms earlier; approach/stop/opposite-zero unchanged. Hold manual-turn
+  15deg:18/20 produced next-left suppression under fixed historical lamp feedback.
+  1374localpass/62platformskip,25Wiki pass; native CI follows.27rlogs+27qcamera
+  recovered after interrupted read-only fetch; source hashes unavailable, two older
+  segments missing. No vehicle writes/physical proof. See replay doc and private
+  scratch2026-11-29-indicator-fixes/INDEX.md.
+
+- 2026-11-27: Review PR588..591 before applying to carrot-wip. Preserve first
+  interrupted-build cutoff, reject failed clean/sync and clock rollback, and only
+  certify unchanged build inputs. Share observed CAN-FD brake bit50, SI yaw,
+  signed steering-rate reconstruction and fresh ECAN/CAM front BSD; keep eight-
+  speed gear clamp GV80-specific and exclude uncalibrated pressure-as-pedal.
+  Alternate navigation is protocol-gated, not GV80-only. Require real fresh
+  POSITION for section control; persistent camera warning alone is insufficient.
+  Curve/ramp and junction acceleration assistance default OFF. Reject unknown
+  exit direction, unrelated ramp paths, wrong lengths, expired route/HDA and
+  UInt8 lane sentinels; external navigation wins. Exclude uncalled auto-overtake
+  code absent from this branch. Contributor source fails12 new counterexamples;
+  reviewed source passes all13. Related offline regression2838pass/2skip plus
+  later primary-protocol regression; real-parser replay17 full segments across
+  nine platform groups passes. Linux startup/native firmware CI follows push.
+  Limited replay coverage is not closed-loop deceleration or vehicle validation.
+  Update six settings' KO/EN guides and Wiki; no vehicle writes or flash.
+
+- 2026-11-26: Review KINGBEAKSUU736a6665 against real GV80 uploads and native
+  forwarding hooks. Camera-SCC LFA FIFO backlog is real; do not claim a complete
+  oscillation cure or that angle control is immune. Drain0x12A only after100
+  consecutive deep request-ON pops. Never amplify the ordinary next torque step,
+  cap skipped step at10, reset confirmation across OFF/low-depth/overflow/init.
+  Preserve six slots, prefill2, reuse2, other IDs and existing overflow policy.
+  Also reject disallowed DLC/relay TX before it can mutate any control FIFO.
+  Contributor counterexamples show0->5->10 becoming0->10 and89ON becoming88ON;
+  amended native hook suite420 passes. Fifteen600s C runs cover clock drift,
+  oscillating torque, OFF pulses and jitter; frequent89ON/2OFF deliberately keeps
+  legacy behavior, including its existing overflow limitations. Windows CFFI
+  SPAS failures reproduce on baseline (packet ABI mismatch); Linux/firmware CI
+  follows publication. No vehicle flash, settings or physical cure claim.
+
+- 2026-11-25: AGNOS updater imports application -> HARDWARE -> TiciLPA ->
+  serial before the full runtime bootstrap. Missing pyserial therefore blocks
+  the update UI. Prepare the bundled pure-Python pyserial before agnos_init;
+  retain full native bootstrap after OS initialization. Required-package failure
+  enters existing startup recovery. Real isolated-venv/Bash call-site tests
+  reproduce two baseline failures and verify offline repair, installed reuse and
+  failed-install recovery. Related local run54pass; one pre-existing offline
+  inventory test fails because bundled idna3.11 is absent from current uv.lock
+  (3.19). Add installer tests to native startup CI. No live device installation
+  or physical OS update test.
+
+- 2026-11-23: Preserve fresh original camera 0x161 lane display states only on
+  real PV5. Keep departure/BSD/boundary, green availability and trailer policy;
+  stock orange beats availability. Accept DBC 0/1/2/4/6 plus observed8, with
+  per-side legacy fallback. Use controller time for250ms expiry even with no
+  CAN traffic; reject wrong-source/template, invalid, ambiguous or older data.
+  No lane-control/paint-color inference, geometry, schema or other-car change.
+  Local729 checks pass,2native skips. Recorded-input sender comparison covers
+  21602 packets across10 segments with display0/1:19204 non-PV5 packets exactly
+  match baseline. PV5 preserves125 dashed packets per setting, retaining706
+  higher-priority sides. No live vehicle writes or physical display validation.
+
+- 2026-11-22: Route1209/10 on77dd33357a reproduces native ATC right-lamp
+  feedback being suppressed by Kick's display-only mask, followed by valid
+  front-gap cancellation. Preserve isolation and add a request-bound200ms
+  permission only for admitted high-speed TBT; revoke on cancellation/handover.
+  Real lamp, independent neutral lever and ordinary lane admission still apply.
+  No longer flash duration or relaxed gap/BSD gates. Max setting2000m; explicit
+  fresh motorway/expressway uses selected distance, other/unknown roads cap500m.
+  Stored400m remains400m. Recorded-input comparison first admits lane change at
+  segment+6.720s versus no baseline initiation in that request; no physical or
+  closed-loop completion claim.1562 local checks pass,2skip/26Linux-native
+  safety deselected,25Wiki checks pass. Native CI follows publication. No device
+  writes. See docs/atc_native_lane_20261122.md; private evidence in task
+  work/log1209 (full rlog/qcamera SHA-matched to read-only vehicle originals).
+  Published bd6e537 passes Linux signal, Jetson, docs and Wiki CI. Correct the
+  web catalog test's obsolete500m expectation;31web checks pass locally.
+
+- 2026-11-21: Latest I5PE drives1206/1207 add24 full rlogs+qcamera,48 SHA-matched
+  files, read-only retrieval on3d43de5ca6. All28 requests have SPAS and raw lamp
+  response, observation-to-lamp503..651ms/mean576. Each repeats unanswered APRK
+  400ms wait. Mode1 caches failed probe60s without renewal while stock/ownership
+  remain healthy; new ACK, stale stock, lost ownership, settings/clock/expiry
+  invalidate. Mode0 and Panda synchronization/driver guards unchanged. Exact
+  controller simulation with recorded request windows saves400ms on16/28,
+  mean228.6ms; physical improvement unmeasured. Bound confirmed blocked turn peak
+  to0.3s/5deg with current torque/yaw; clear on admitted growth/release/opposite/
+  curve/invalid. Existing2s rearm/1s-dark remain. Entire491segments/62routes/
+  550793inputs: native434->436, delayed410ms433->435, external435->437; twoadded,
+  no removed/changed existing requests. Recover1207/10+0.206 right, stilllate;
+  added118a/10 lacksvideo/delayedholdclipped. Reject broader rearm/growth causing
+  loss or748ms delay. Busy/narrow-model/stale-input misses remain; no zero-false
+  rate claim.1238localpass/9skip, two baseline reproductions pass. Full controller
+  regression also reproduces/fixes disabled-idle cache cleanup. No device
+  writes/actuation. Private scratch2026-11-21-indicator-fixes/INDEX.md and updated
+  replay review. CI follows publication.
+
+- 2026-11-20: Owner requests internal CD210 again after disliking Cheddar.
+  Restore exact60792584B/f73a9e535523 ONNX, vendored compile_modeld and ordinary
+  ModelState together; Carrot Web fixed name is CD210. External eGPU/Jetson
+  selections/pins unchanged. Retain isolated Cheddar tools only for explicit
+  experiments. Existing startup tree stamp/SCons dependencies rebuild the
+  internal artifact. Local272Python+4web checks pass; Linux full build now
+  exercises actual CD210 warmup, both camera warps, catch-up and history reset.
+  Full native CI follows publication. No live vehicle installation in this task.
+  Earlier Cheddar timing success did not establish preferred driving behavior.
+
+- 2026-11-20: Sonata565c34a74e40b91d uploads464/0..1 and466/0..2 on
+  a9811adce contain persistent CAN faults, not a UI crash.464 selects classic
+  SONATA;466 selects SONATA_2024 with recorded HDA2=0/CameraSCC=0. Physical
+  ECAN is bus1 (0x100/32,0x1AA/16,0x1CF/8); LKAS_ALT0x110 is on bus2.
+  Enabling HDA2 alone retains this platform's inherited CameraSCC flag and
+  still waits for SCC_CONTROL/LFAHDA_CLUSTER on the wrong bus. Normalize the
+  existing HDA2+CameraSCC0 selection to stock SCC before deriving capabilities,
+  safety and longitudinal policy; explicit CameraSCC modes remain unchanged.
+  Current36 CAN-FD platforms x eight setting combinations reproduce one old
+  failure (Sonata HDA2 stock), all pass corrected.745 related local checks pass.
+  Full CarState/parser replay of five complete rlogs, with parser registration
+  clock aligned to recorded time, has23339/23339 valid samples after the initial
+  five seconds per route; recorded configurations have23339 invalid. This is
+  receive-path replay, not ECU acceptance, physical driving or a live fix.
+  Vehicle still needs Sonata2024 selection/HDA2 enabled and restart; no Params
+  or device writes performed. Private evidence shares tesla-startup scratch.
+
+- 2026-11-20: Latest-labelled wip device edb4204468f19127 (unidentified, not
+  confirmed Tesla) repeatedly exits UI1 on lazy reboot/signal_mode imports;
+  tmux diagnostics also cannot import egpu_diagnostics. All helpers are tracked
+  in ad0943; mismatched traceback source supports runtime/checkout inconsistency,
+  but its cause is unproven. Load these stdlib-only helpers with their callers
+  during startup, preserving setting reads and reboot/diagnostic behavior.
+  Four isolated caller paths reproduce missing/replaced-helper failure before
+  correction and pass afterward (eight cases); no blanket exception suppression.
+  This prevents those late imports, not arbitrary damaged installations. No
+  reporter device writes or physical recovery proof. Evidence in private
+  .analysis/scratch/2026-11-20-tesla-startup/INDEX.md.
+
 - 2026-11-20: Merge PR583 alternate 8-byte0x4B8 PROLONG navigation receiver.
   Owner requests data-based support across Hyundai/Kia/Genesis CAN-FD, including
   EV4/PV5 optional reception, with no GV80 fingerprint gate. Share the existing
@@ -1371,7 +1573,7 @@
   CAN actuation, Jetson runtime change or road acceptance. Both retired remote
   branches carrot-nav and carrot-nav-blink deleted with exact-tip leases after
   ancestor and vehicle checks. Do not recreate them. Local historic worktrees remain.
-  CI40466713725 passes1728/56skip+232/62/94/119/11/11 and Windows; signal
+  CI40466713745 passes1728/56skip+232/62/94/119/11/11 and Windows; signal
   40466713799 passes1275/40skip/362subtests; eGPU/native/startup checks pass.
   NAS automatic updater SOURCE3c025cb4f5 and actual1196-frame served replay hash
   verified; Wiki068c7f6 published manual regions, auto-sync40467192717 passes.
