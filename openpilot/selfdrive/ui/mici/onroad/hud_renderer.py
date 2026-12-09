@@ -1,9 +1,11 @@
 import json
+import math
 import time
 import numpy as np
 import pyray as rl
 from dataclasses import dataclass
 from typing import Optional
+from openpilot.selfdrive.carrot.speed_calib import MIN_SAMPLES as SPEED_CALIB_MIN_SAMPLES
 from openpilot.common.constants import CV
 from openpilot.selfdrive.carrot.deceleration_source import (
   deceleration_source_presentation,
@@ -116,6 +118,65 @@ class Colors:
 FONT_SIZES = FontSizes()
 COLORS = Colors()
 
+def true_speed_text(v_ego: float, ratio: float, is_metric: bool, shown: float) -> str:
+  """GpsSpeedCalib: "(95)" = true speed (vEgo x learned GPS ratio, speed_calib.py), drawn centred under the big number.
+
+  Owner 12-09: just "100" over "(95)"; the km / % gap is in Carrot Web > 설정 > 기기 > 캘리브레이션 상태.
+  "" while off or not learned. `shown` (the big number) is kept in the signature for the call site / tests.
+  """
+  if ratio <= 0:
+    return ""
+  true = max(0.0, v_ego) * ratio * (CV.MS_TO_KPH if is_metric else CV.MS_TO_MPH)
+  return f"({round(true)})"
+
+
+def calibrating_text(enabled: bool, ratio: float, samples: float, min_samples: int = 300) -> str:
+  """GpsSpeedCalib on but nothing learned yet: badge label "속도 보정 중 40%" (owner 12-09: Jetson-badge size).
+
+  Progress = stored samples / MIN_SAMPLES (saved every 60 s), capped at 99 % until the ratio is published.
+  """
+  if not enabled or ratio > 0:
+    return ""
+  return f"속도 보정 중 {min(99, int(max(0.0, samples) * 100 / max(1, min_samples)))}%"
+
+
+# OBD tire panel (ObdBleDongle -> obdData.tires). Pure helpers so the layout/format rules are testable on a host.
+OBD_TIRE_STALE_NS = 30 * 10**9  # tiresMonoTime older than this shows "--"
+OBD_TIRE_LOW_PSI = 31.0  # psi text turns red below this
+
+
+OBD_TIRE_PANEL_SIZE = 150, 72  # w, h on the C4 536x240 screen (content rect 476 wide)
+
+
+def obd_tire_panel_rect(x, y, width, badges_bottom):
+  """Panel box (x, y, w, h) in the top-right corner of the content rect (side panel excluded).
+
+  Right edge 8 px inside the content (still inside its rounded corner), so x = 318 on C4: right of info_right (316),
+  where the time/traffic/debug text stops (a 2-digit signal countdown ends ~322 with date+time on).
+  Bottom at y 76, just above the stock-navi junction badge (y 77+) and the override label (y ~91-121), both centred on
+  x ~336 (x ~274-398); 72 px tall instead of ~96 keeps it clear of them. Lane-change arrows are transient and drawn
+  over it. eGPU/CAN badges (right-aligned at x 452, bottom y 38/44/76) push it below them, where it can cover those
+  transient navi labels: there is no free 150 px box elsewhere in the top band.
+  """
+  w, h = OBD_TIRE_PANEL_SIZE
+  return x + width - 8 - w, max(y + 4, badges_bottom + 4), w, h
+
+
+def obd_tire_cells(tires, tires_mono_ns, now_ns):
+  """(psi_text, temp_text, low) for FL, FR, RL, RR. '--' when there is no read, a NaN value or the read is stale.
+
+  tiresMonoTime and now_ns are both CLOCK_MONOTONIC (time.monotonic_ns on the device, like logMonoTime).
+  """
+  fresh = len(tires) == 4 and tires_mono_ns > 0 and 0 <= now_ns - tires_mono_ns <= OBD_TIRE_STALE_NS
+  cells = []
+  for i in range(4):
+    psi = tires[i].pressurePsi if fresh else math.nan
+    temp = tires[i].temperatureC if fresh else math.nan
+    cells.append((f"{psi:.1f}" if math.isfinite(psi) else "--",
+                  f"{round(temp)}°" if math.isfinite(temp) else "--",
+                  math.isfinite(psi) and psi < OBD_TIRE_LOW_PSI))
+  return cells
+
 
 class TurnIntent(Widget):
   FADE_IN_ANGLE = 30  # degrees
@@ -188,11 +249,13 @@ class HudRenderer(Widget):
     self.set_speed: float = SET_SPEED_NA
     self._set_speed_changed_time: float = 0
     self.speed: float = 0.0
+    self.v_ego: float = 0.0
     self.v_ego_cluster_seen: bool = False
     self._engaged: bool = False
 
     self._can_draw_top_icons = True
     self._show_wheel_critical = False
+    self._badges_bottom = 0.0  # lowest y of the eGPU/CAN badges in the last _paint; the OBD tire panel starts below it
 
     self._font_bold: rl.Font = gui_app.font(FontWeight.BOLD)
     self._font_medium: rl.Font = gui_app.font(FontWeight.MEDIUM)
@@ -248,7 +311,7 @@ class HudRenderer(Widget):
     if sm.recv_frame["carState"] < ui_state.started_frame:
       self.is_cruise_set = False
       self.set_speed = SET_SPEED_NA
-      self.speed = 0.0
+      self.speed = self.v_ego = 0.0
       return
 
     controls_state = sm['controlsState']
@@ -278,6 +341,7 @@ class HudRenderer(Widget):
     v_ego = v_ego_cluster if self.v_ego_cluster_seen else car_state.vEgo
     speed_conversion = CV.MS_TO_KPH if ui_state.is_metric else CV.MS_TO_MPH
     self.speed = max(0.0, v_ego * speed_conversion)
+    self.v_ego = car_state.vEgo  # GpsSpeedCalib scales vEgo (not the cluster speed)
 
     # 토크 상태 계산 (휠 아이콘 크기 조절용) from TorqueBar()
     if controls_state.lateralControlState.which() == 'angleState':
@@ -320,7 +384,10 @@ class HudRenderer(Widget):
 
     self._draw_steering_wheel(rect)
 
+    self._badges_bottom = rect.y
     self._draw_egpu_badge(rect)
+    self._draw_speed_calib_badge(rect)
+    self._draw_obd_tires(rect)  # after the badges: it is placed below them
 
 
   def _draw_egpu_badge(self, rect: rl.Rectangle) -> None:
@@ -371,6 +438,47 @@ class HudRenderer(Widget):
       0,
       color,
     )
+    self._badges_bottom = badge.y + badge.height
+
+  def _draw_speed_calib_badge(self, rect: rl.Rectangle) -> None:
+    # "속도 보정 중" while GpsSpeedCalib is on and no ratio is learned yet: same badge look/size as the eGPU/Jetson badge,
+    # right column, stacked under any badge above it.
+    text = calibrating_text(ui_state.gps_speed_calib, ui_state.gps_speed_ratio, ui_state.gps_speed_samples, SPEED_CALIB_MIN_SAMPLES)
+    if not (text and ui_state.started):
+      return
+    font = gui_app.font(FontWeight.DISPLAY)  # Hangul
+    font_size, pad_x, pad_y = 22, 10, 5
+    text_size = measure_text_cached(font, text, font_size)
+    width, height = text_size.x + pad_x * 2, text_size.y + pad_y * 2
+    top = self._badges_bottom + 6 if self._badges_bottom > rect.y else rect.y + 12
+    badge = rl.Rectangle(rect.x + rect.width - 24 - width, top, width, height)
+    yellow = rl.Color(255, 255, 0, 230)  # same as the eGPU "loading" state
+    rl.draw_rectangle_rounded(badge, 0.35, 8, rl.Color(0, 0, 0, 150))
+    rl.draw_rectangle_rounded_lines_ex(badge, 0.35, 8, 2, yellow)
+    rl.draw_text_ex(font, text, rl.Vector2(badge.x + pad_x, badge.y + pad_y), font_size, 0, yellow)
+    self._badges_bottom = badge.y + badge.height  # the tire panel goes below it
+
+  def _draw_obd_tires(self, rect: rl.Rectangle) -> None:
+    # 2x2 per-tire psi/degC from obdData (param ObdBleDongle), car layout: FL FR / RL RR. Display only.
+    if not (ui_state.started and ui_state.obd_ble_dongle):
+      return
+    x, y, w, h = obd_tire_panel_rect(rect.x, rect.y, rect.width, self._badges_bottom)
+    rl.draw_rectangle_rounded(rl.Rectangle(x, y, w, h), 0.2, 8, rl.Color(0, 0, 0, 150))
+    obd = ui_state.sm['obdData']
+    cells = obd_tire_cells(obd.tires, obd.tiresMonoTime, time.monotonic_ns())
+    cell_w, cell_h = w / 2, h / 2
+    # 23 px psi over 18 px degC in a 36 px row: the digits (~0.73 of the font size) fill it, not the line boxes
+    psi_font = int(cell_h * 0.66)
+    while psi_font > 10 and measure_text_cached(self._font_display, "88.8", psi_font).x > cell_w - 6:
+      psi_font -= 1
+    temp_font = max(9, round(psi_font * 0.78))
+    for i, (psi, temp, low) in enumerate(cells):
+      cx = x + cell_w * (i % 2 + 0.5)
+      top = y + cell_h * (i // 2)
+      draw_text_ui_style(psi, cx, top + cell_h * 0.30, psi_font, rl.Color(255, 70, 70, 255) if low else rl.WHITE,
+                         font=self._font_display, border_width=1.0, shadow_offset=2.0, align="center", y_offset=0.0)
+      draw_text_ui_style(temp, cx, top + cell_h * 0.78, temp_font, rl.Color(250, 199, 117, 255),  # amber #FAC775
+                         font=self._font_display, border_width=1.0, shadow_offset=2.0, align="center", y_offset=0.0)
 
   def _update_cruise_speed_animation(self, cruise_text: str) -> None:
     if self._cruise_speed_text_last == cruise_text:
@@ -783,13 +891,27 @@ class HudRenderer(Widget):
 
     cur_text = str(cur_speed_int)
 
+    true_text = true_speed_text(self.v_ego, ui_state.gps_speed_ratio, ui_state.is_metric, self.speed)
+    true_font = 18  # owner 12-09: keep it very small
+
     cur_font = 80
     cur_size = measure_text_cached(self._font_display, cur_text, cur_font)
     cur_x = panel_x + 18
 
     cur_y = int(panel_y + panel_h * 0.48 - cur_size.y * 0.5) - 2
+    if true_text:
+      # "100" over "(95)" (owner 12-09): same top (clear of the drive-mode label above), smaller number so the
+      # true speed fits under it inside the panel instead of on the bottom wave / navi label row.
+      cur_font = 72  # small text under it needs less room than before
+      cur_size = measure_text_cached(self._font_display, cur_text, cur_font)
 
     draw_text_ui_style(cur_text, cur_x, cur_y, cur_font, rl.WHITE, font=self._font_display, border_width=2.0, shadow_offset=3.0, align="left_top", y_offset=0.0)
+
+    if true_text:
+      true_size = measure_text_cached(self._font_display, true_text, true_font)
+      true_x = max(panel_x + 4, int(cur_x + (cur_size.x - true_size.x) * 0.5))  # centred under the big number
+      draw_text_ui_style(true_text, true_x, int(cur_y + cur_size.y - 10), true_font, rl.Color(210, 210, 210, 235),
+                         font=self._font_display, border_width=1.0, shadow_offset=2.0, align="left_top", y_offset=0.0)
 
     mode_text, mode_color = self._get_driving_mode_text_and_color()
     if self._debug_speed_panel:

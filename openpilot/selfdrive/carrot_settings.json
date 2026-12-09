@@ -634,6 +634,9 @@
           "zh": "亮度与视图",
           "params": [
             "ShowCustomBrightness",
+            "ScreenOn",
+            "GpsSpeedCalib",
+            "ObdBleDongle",
             "ShowModelView",
             "ShowCameraWithCluster"
           ]
@@ -1435,6 +1438,23 @@
       "max": 200,
       "default": 10,
       "unit": 10
+    },
+    {
+      "group": "화면",
+      "name": "GpsSpeedCalib",
+      "title": "GPS 실제 속도 보정",
+      "descr": "GPS로 바퀴 속도 오차를 학습해 실제 속도를 씁니다. 켜면 현재 속도 아래 (실제 속도)를 표시하고, 과속 카메라 감속도 실제 속도 기준으로 합니다.\n주의: 카메라 통과 속도가 약 6% 올라갑니다(계수 105%면 실제 105%).",
+      "egroup": "DISPLAY",
+      "etitle": "GPS true speed calibration",
+      "edescr": "Learns the wheel-speed error from GPS and uses the true speed. When on, the true speed is shown in brackets under the current speed, and speed-camera slowdown targets the true speed.\nCaution: camera pass speed rises by about 6% (factor 105% means a true 105%).",
+      "cgroup": "显示",
+      "ctitle": "GPS 实际车速校正",
+      "cdescr": "用 GPS 学习轮速误差并使用实际车速。开启后在当前车速下方以括号显示实际车速，测速摄像头减速也以实际车速为准。\n注意: 通过摄像头的车速约提高 6%(系数 105% 即实际 105%)。",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "unit": 1,
+      "control": "toggle"
     },
     {
       "group": "주행튜닝",
@@ -4706,6 +4726,40 @@
       "default": 100,
       "unit": 5,
       "display_unit": "percent"
+    },
+    {
+      "group": "화면",
+      "name": "ObdBleDongle",
+      "title": "OBD 동글(BLE) 수집·타이어 표시",
+      "descr": "OBD 포트에 BLE ELM327(infocar180) 동글을 꽂은 C4만 켜세요. 켜면 배터리·모터·타이어 값을 rlog에 남기고 우측 하단에 타이어 온도·압력을 표시합니다.\n주의: 켜 있는 동안 폰 앱은 동글에 연결할 수 없습니다.",
+      "egroup": "DISPLAY",
+      "etitle": "OBD dongle (BLE) logging & tire display",
+      "edescr": "Turn on only on a C4 with a BLE ELM327 (infocar180) dongle in the OBD port. When on, battery, motor and tire values are written to rlog and tire temperature and pressure are shown at the bottom right.\nCaution: while it is on, the phone app cannot connect to the dongle.",
+      "cgroup": "显示",
+      "ctitle": "OBD 适配器(BLE) 采集·轮胎显示",
+      "cdescr": "仅在 OBD 接口插有 BLE ELM327(infocar180) 适配器的 C4 上开启。开启后将电池·电机·轮胎数据记录到 rlog，并在右下角显示轮胎温度·胎压。\n注意: 开启期间手机 App 无法连接该适配器。",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "unit": 1,
+      "control": "toggle"
+    },
+    {
+      "group": "화면",
+      "name": "ScreenOn",
+      "title": "화면 켜기(C4)",
+      "descr": "기본 켜짐. 끄면 C4 화면과 백라이트를 끕니다(오프로드·주행 모두). 화면을 터치하면 5초간 켜지고, 주행 중 경고가 뜨면 경고가 떠 있는 동안 켜집니다. 경고음과 주행 기능은 그대로 동작합니다.\n다시 켜면 약 5초 안에 화면이 켜집니다. C3/C3X는 영향 없음.",
+      "egroup": "DISPLAY",
+      "etitle": "Screen On (C4)",
+      "edescr": "On by default. Turning it off switches the C4 screen and backlight off (offroad and onroad). A touch wakes the screen for 5 seconds, and it stays on while an onroad alert is shown. Alert sounds and driving functions keep working.\nTurning it back on brings the screen back within about 5 seconds. No effect on C3/C3X.",
+      "cgroup": "显示",
+      "ctitle": "开启屏幕(C4)",
+      "cdescr": "默认开启。关闭后关闭 C4 屏幕和背光（停车和行车时均如此）。触摸屏幕会点亮 5 秒，行车中出现警报时在警报显示期间点亮。提示音和驾驶功能照常工作。\n重新开启后约 5 秒内屏幕点亮。对 C3/C3X 无影响。",
+      "min": 0,
+      "max": 1,
+      "default": 1,
+      "unit": 1,
+      "control": "toggle"
     },
     {
       "group": "화면",
